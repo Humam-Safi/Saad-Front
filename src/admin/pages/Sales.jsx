@@ -1,0 +1,291 @@
+import { useState } from 'react';
+import { api } from '../../lib/api.js';
+import { Link, navigate, useQuery } from '../../lib/router.jsx';
+import { CHANNELS, date } from '../../lib/format.js';
+import { Icon } from '../../components/Icons.jsx';
+import { Badge, Button, Drawer, Empty, ErrorState, Field, Input, Pagination, Select, Skeleton, Textarea, useAsync, useToast, cx } from '../../components/ui.jsx';
+import { PageHeader, StatCard } from '../AdminLayout.jsx';
+import { DateRange, LineItems, syp, ToolbarSearch } from '../shared.jsx';
+
+function SaleDrawer({ id, onClose, onChanged }) {
+  const { toast, confirm } = useToast();
+  const { data, error, reload, setData } = useAsync(() => (id ? api.get(`/admin/sales/${id}`) : Promise.resolve(null)), [id]);
+  const sale = data?.sale;
+  const voidSale = async () => {
+    if (!(await confirm({ title: 'إلغاء البيعة', message: 'رح ترجع القطع للمخزون وتنشال البيعة من التقارير.', confirmLabel: 'إلغاء البيعة', danger: true }))) return;
+    try {
+      const res = await api.post(`/admin/sales/${id}/void`);
+      setData({ sale: res.sale });
+      toast('انلغت البيعة ورجعت القطع للمخزون');
+      onChanged();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  };
+  return (
+    <Drawer open={!!id} onClose={onClose} width={500} title={sale ? `بيعة #${sale.number}` : 'البيعة'}>
+      {error ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : !sale ? (
+        <Skeleton style={{ height: 300 }} />
+      ) : (
+        <div className="order-detail">
+          <div className="order-detail-status">
+            <Badge tone={sale.status === 'completed' ? 'success' : 'neutral'} dot>{sale.status === 'completed' ? 'مكتملة' : 'ملغاة'}</Badge>
+            <span className="muted">{date(sale.sold_at, true)}</span>
+          </div>
+          <section className="detail-block">
+            <h4>التفاصيل</h4>
+            <dl className="detail-dl">
+              <dt>الزبون</dt>
+              <dd>{sale.customer_name || '—'}</dd>
+              <dt>الموبايل</dt>
+              <dd dir="ltr">{sale.phone || '—'}</dd>
+              <dt>القناة</dt>
+              <dd>{CHANNELS[sale.channel]}</dd>
+              {sale.order_request_number && (
+                <>
+                  <dt>من الطلب</dt>
+                  <dd>
+                    <Link to={`/admin/orders?open=${sale.order_request_id}`}>#{sale.order_request_number}</Link>
+                  </dd>
+                </>
+              )}
+              <dt>سجّلها</dt>
+              <dd>{sale.created_by_name || '—'}</dd>
+            </dl>
+            {sale.notes && <p className="detail-note">“{sale.notes}”</p>}
+          </section>
+          <section className="detail-block">
+            <h4>القطع</h4>
+            <ul className="detail-items">
+              {sale.items.map((it) => (
+                <li key={it.id}>
+                  <div>
+                    <strong>{it.product_name}</strong>
+                    <span className="muted">
+                      {it.size} × {it.quantity} · بيع {syp(it.unit_price)} · تكلفة {syp(it.unit_cost)}
+                    </span>
+                  </div>
+                  <div className="detail-item-end">
+                    <span>{syp(it.line_revenue)}</span>
+                    <small className="text-success">+{syp(it.line_profit)}</small>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <dl className="detail-dl totals">
+              <dt>المجموع</dt>
+              <dd>{syp(sale.subtotal)}</dd>
+              {sale.discount_amount > 0 && (
+                <>
+                  <dt>خصم</dt>
+                  <dd className="text-sale">−{syp(sale.discount_amount)}</dd>
+                </>
+              )}
+              <dt>الإيراد</dt>
+              <dd><strong>{syp(sale.total_revenue)}</strong></dd>
+              <dt>التكلفة</dt>
+              <dd>{syp(sale.total_cost)}</dd>
+              <dt>الربح</dt>
+              <dd><strong className="text-success">{syp(sale.profit)}</strong></dd>
+            </dl>
+          </section>
+          {sale.status === 'completed' && (
+            <Button variant="ghost" icon="ban" onClick={voidSale}>
+              إلغاء البيعة
+            </Button>
+          )}
+        </div>
+      )}
+    </Drawer>
+  );
+}
+
+export default function Sales() {
+  const [query, setQuery] = useQuery();
+  const page = Number(query.page || 1);
+  const { data, error, loading, reload } = useAsync(
+    () => api.get('/admin/sales', { page, limit: 20, from: query.from, to: query.to, channel: query.channel, status: query.status, search: query.search }),
+    [page, query.from, query.to, query.channel, query.status, query.search],
+  );
+  return (
+    <div>
+      <PageHeader
+        title="المبيعات"
+        subtitle="كل بيعة بتنسجل هون بتنقص من المخزون وبتدخل بحساب الربح"
+        actions={
+          <Link to="/admin/sales/new" className="btn btn-primary btn-md">
+            <Icon name="plus" size={18} />
+            <span>تسجيل بيعة</span>
+          </Link>
+        }
+      />
+      <div className="toolbar">
+        <DateRange allowAll value={{ from: query.from || '', to: query.to || '' }} onChange={(r) => setQuery({ from: r.from, to: r.to, page: undefined })} />
+        <Select value={query.channel || ''} onChange={(e) => setQuery({ channel: e.target.value, page: undefined })}>
+          <option value="">كل القنوات</option>
+          {Object.entries(CHANNELS).map(([k, v]) => (
+            <option key={k} value={k}>{v}</option>
+          ))}
+        </Select>
+        <Select value={query.status || ''} onChange={(e) => setQuery({ status: e.target.value, page: undefined })}>
+          <option value="">كل الحالات</option>
+          <option value="completed">مكتملة</option>
+          <option value="void">ملغاة</option>
+        </Select>
+        <ToolbarSearch value={query.search} onChange={(v) => setQuery({ search: v, page: undefined })} placeholder="الزبون أو رقم البيعة" />
+      </div>
+      {data && (
+        <div className="stats-grid three">
+          <StatCard label="الإيراد" value={syp(data.totals.revenue)} icon="receipt" tone="dark" sub={`${data.meta.total} بيعة`} />
+          <StatCard label="التكلفة" value={syp(data.totals.cost)} icon="box" />
+          <StatCard label="الربح" value={syp(data.totals.profit)} icon="chart" tone="gold" />
+        </div>
+      )}
+      {error ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : !data ? (
+        <Skeleton style={{ height: 360, borderRadius: 18 }} />
+      ) : data.data.length === 0 ? (
+        <Empty icon="receipt" title="ما في مبيعات بهالفترة" action={<Link to="/admin/sales/new" className="btn btn-primary btn-md"><span>تسجيل بيعة</span></Link>} />
+      ) : (
+        <div className={cx('card table-card', loading && 'is-loading')}>
+          <div className="table-wrap">
+            <table className="table is-clickable">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>التاريخ</th>
+                  <th>الزبون</th>
+                  <th>القناة</th>
+                  <th>القطع</th>
+                  <th>الإيراد</th>
+                  <th>الربح</th>
+                  <th>الحالة</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.data.map((s) => (
+                  <tr key={s.id} onClick={() => setQuery({ open: s.id })} className={cx(s.status === 'void' && 'is-void')}>
+                    <td className="num">{s.number}</td>
+                    <td>{date(s.sold_at, true)}</td>
+                    <td>{s.customer_name || '—'}</td>
+                    <td>{CHANNELS[s.channel]}</td>
+                    <td className="num">{s.items_count}</td>
+                    <td className="num">{syp(s.total_revenue)}</td>
+                    <td className="num text-success">{syp(s.profit)}</td>
+                    <td>
+                      <Badge tone={s.status === 'completed' ? 'success' : 'neutral'}>{s.status === 'completed' ? 'مكتملة' : 'ملغاة'}</Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination meta={data.meta} onChange={(p) => setQuery({ page: p })} />
+        </div>
+      )}
+      <SaleDrawer id={query.open} onClose={() => setQuery({ open: undefined })} onChanged={reload} />
+    </div>
+  );
+}
+
+export function NewSale() {
+  const { toast } = useToast();
+  const [lines, setLines] = useState([]);
+  const [form, setForm] = useState({ customer_name: '', phone: '', channel: 'instagram', notes: '', discount_amount: '', sold_at: '' });
+  const [saving, setSaving] = useState(false);
+  const subtotal = lines.reduce((s, l) => s + (Number(l.unit_price) || 0) * l.quantity, 0);
+  const cost = lines.reduce((s, l) => s + (Number(l.product.cost_price) || 0) * l.quantity, 0);
+  const revenue = subtotal - (Number(form.discount_amount) || 0);
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!lines.length) return toast('أضف منتج واحد على الأقل', 'error');
+    setSaving(true);
+    try {
+      const res = await api.post('/admin/sales', {
+        customer_name: form.customer_name || null,
+        phone: form.phone || null,
+        channel: form.channel,
+        notes: form.notes || null,
+        discount_amount: form.discount_amount ? Number(form.discount_amount) : undefined,
+        sold_at: form.sold_at ? new Date(form.sold_at).toISOString() : undefined,
+        items: lines.map((l) => ({ product_id: l.product.id, size: l.size, quantity: l.quantity, unit_price: Number(l.unit_price) })),
+      });
+      toast(`انسجلت البيعة #${res.sale.number}`);
+      navigate(`/admin/sales?open=${res.sale.id}`);
+    } catch (err) {
+      const items = err.details?.items;
+      toast(items ? `${err.message}: ${items.map((x) => `${x.name} ${x.size} (متوفر ${x.available})`).join('، ')}` : err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit}>
+      <PageHeader back="/admin/sales" title="تسجيل بيعة" subtitle="بيعة من إنستغرام، واتساب، المحل… بتنقص الكميات من المخزون مباشرة" />
+      <div className="form-layout">
+        <div className="form-main">
+          <section className="card">
+            <div className="card-head">
+              <h3>القطع المباعة</h3>
+            </div>
+            <LineItems lines={lines} setLines={setLines} />
+            {!lines.length && <p className="muted small">ابحث عن المنتج وأضفه، وبعدين اختار المقاس والكمية. فيك تعدّل سعر القطعة إذا بعتها بسعر مختلف.</p>}
+          </section>
+          <section className="card">
+            <div className="card-head">
+              <h3>الزبون (اختياري)</h3>
+            </div>
+            <div className="form-grid">
+              <Field label="الاسم">
+                <Input value={form.customer_name} onChange={set('customer_name')} />
+              </Field>
+              <Field label="الموبايل">
+                <Input dir="ltr" value={form.phone} onChange={set('phone')} />
+              </Field>
+              <Field label="ملاحظات" className="span-2">
+                <Textarea rows={2} value={form.notes} onChange={set('notes')} />
+              </Field>
+            </div>
+          </section>
+        </div>
+        <aside className="form-side">
+          <section className="card">
+            <h3>البيعة</h3>
+            <Field label="القناة">
+              <Select value={form.channel} onChange={set('channel')}>
+                {Object.entries(CHANNELS).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="تاريخ البيع" hint="فاضي = الآن">
+              <Input type="datetime-local" value={form.sold_at} onChange={set('sold_at')} />
+            </Field>
+            <Field label="خصم على كامل البيعة (ل.س)">
+              <Input type="number" min="0" value={form.discount_amount} onChange={set('discount_amount')} />
+            </Field>
+            <dl className="detail-dl totals">
+              <dt>المجموع</dt>
+              <dd>{syp(subtotal)}</dd>
+              <dt>الإيراد</dt>
+              <dd><strong>{syp(revenue)}</strong></dd>
+              <dt>التكلفة</dt>
+              <dd>{syp(cost)}</dd>
+              <dt>الربح المتوقع</dt>
+              <dd><strong className={revenue - cost >= 0 ? 'text-success' : 'text-danger'}>{syp(revenue - cost)}</strong></dd>
+            </dl>
+            <Button type="submit" block size="lg" icon="check" loading={saving} disabled={!lines.length}>
+              تسجيل البيعة
+            </Button>
+          </section>
+        </aside>
+      </div>
+    </form>
+  );
+}
