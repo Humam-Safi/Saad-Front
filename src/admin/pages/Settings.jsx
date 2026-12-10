@@ -45,7 +45,7 @@ export default function Settings() {
           <div className="card-head">
             <h3>العملة</h3>
           </div>
-          <Field label="سعر صرف الدولار (كم ليرة بالدولار)" hint="إذا تركته فاضي الأسعار بتظهر بالليرة بس. إذا عبّيته الزبون بيقدر يحوّل للدولار.">
+          <Field label="سعر صرف الدولار (كم ليرة بالدولار)" hint="إذا تركته فاضي الأسعار بتظهر بالليرة بس. إذا عبّيته لوحة التحكم بتعرض المبالغ بالدولار، والزبون بيقدر يحوّل للدولار.">
             <Input type="number" min="0" value={form.usd_rate} onChange={set('usd_rate')} placeholder="مثلاً 11000" />
           </Field>
           {form.usd_rate && (

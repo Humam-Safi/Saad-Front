@@ -287,3 +287,36 @@
 @media (max-width: 1000px) { .settings-grid { grid-template-columns: 1fr; } .settings-grid > .card:last-child { grid-column: auto; } }
 .code-line { padding: 8px 12px; border-radius: var(--radius-sm); background: var(--cream-100); font-family: ui-monospace, monospace; font-size: 13px; }
 .line-table .select-wrap { min-width: 104px; }
+
+/* ---------- Purchases by category ---------- */
+.cat-lines { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.cat-line { display: grid; grid-template-columns: minmax(150px, 1.4fr) 100px 200px minmax(110px, 1fr) 40px; gap: 10px; align-items: start; }
+.cat-line .field { margin-bottom: 8px; }
+.cat-line-head { font-size: 12px; color: var(--muted); padding-bottom: 4px; }
+.cat-line-total { padding-top: 11px; font-weight: 500; }
+.cat-line .icon-btn { margin-top: 2px; }
+.form-hint-block { margin-top: 12px; }
+.chips-row { display: flex; flex-wrap: wrap; gap: 4px; }
+@media (max-width: 760px) {
+  .cat-line { grid-template-columns: 1fr 1fr; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+  .cat-line > .field:first-child { grid-column: span 2; }
+  .cat-line-head { display: none; }
+}
+
+/* ---------- Product batch (شروة) ---------- */
+.batch-info { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 14px; padding: 12px 14px; border-radius: var(--radius); background: var(--green-50); font-size: 13px; }
+.batch-info dt { color: var(--muted); }
+.batch-info dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.distribution { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--radius); margin-bottom: 14px; font-size: 13.5px; }
+.distribution span { flex: 1; }
+.distribution.is-ok { background: #e3f0e6; color: var(--success); }
+.distribution.is-under { background: #fbefd9; color: var(--warn); }
+.distribution.is-over { background: #f8e3de; color: var(--danger); }
+.batch-products { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.batch-products li { display: flex; justify-content: space-between; gap: 10px; }
+.batch-products a { color: var(--green-700); }
+.batch-line-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px; font-size: 12.5px; }
+.detail-items li.batch-line { display: block; padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+.detail-items li.batch-line:last-child { border-bottom: 0; }
+.batch-line-row { display: flex; justify-content: space-between; gap: 12px; }
+.batch-line-row > div { display: flex; flex-direction: column; }

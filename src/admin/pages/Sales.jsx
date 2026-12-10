@@ -5,9 +5,11 @@ import { CHANNELS, date } from '../../lib/format.js';
 import { Icon } from '../../components/Icons.jsx';
 import { Badge, Button, Drawer, Empty, ErrorState, Field, Input, Pagination, Select, Skeleton, Textarea, useAsync, useToast, cx } from '../../components/ui.jsx';
 import { PageHeader, StatCard } from '../AdminLayout.jsx';
-import { DateRange, LineItems, syp, ToolbarSearch } from '../shared.jsx';
+import { DateRange, LineItems, ToolbarSearch } from '../shared.jsx';
+import { MoneyInput, useUsd } from '../../components/MoneyInput.jsx';
 
 function SaleDrawer({ id, onClose, onChanged }) {
+  const { usd } = useUsd();
   const { toast, confirm } = useToast();
   const { data, error, reload, setData } = useAsync(() => (id ? api.get(`/admin/sales/${id}`) : Promise.resolve(null)), [id]);
   const sale = data?.sale;
@@ -64,31 +66,31 @@ function SaleDrawer({ id, onClose, onChanged }) {
                   <div>
                     <strong>{it.product_name}</strong>
                     <span className="muted">
-                      {it.size} × {it.quantity} · بيع {syp(it.unit_price)} · تكلفة {syp(it.unit_cost)}
+                      {it.size} × {it.quantity} · بيع {usd(it.unit_price)} · تكلفة {usd(it.unit_cost)}
                     </span>
                   </div>
                   <div className="detail-item-end">
-                    <span>{syp(it.line_revenue)}</span>
-                    <small className="text-success">+{syp(it.line_profit)}</small>
+                    <span>{usd(it.line_revenue)}</span>
+                    <small className="text-success">{usd(it.line_profit, { plus: true })}</small>
                   </div>
                 </li>
               ))}
             </ul>
             <dl className="detail-dl totals">
               <dt>المجموع</dt>
-              <dd>{syp(sale.subtotal)}</dd>
+              <dd>{usd(sale.subtotal)}</dd>
               {sale.discount_amount > 0 && (
                 <>
                   <dt>خصم</dt>
-                  <dd className="text-sale">−{syp(sale.discount_amount)}</dd>
+                  <dd className="text-sale">{usd(-sale.discount_amount)}</dd>
                 </>
               )}
               <dt>الإيراد</dt>
-              <dd><strong>{syp(sale.total_revenue)}</strong></dd>
+              <dd><strong>{usd(sale.total_revenue)}</strong></dd>
               <dt>التكلفة</dt>
-              <dd>{syp(sale.total_cost)}</dd>
+              <dd>{usd(sale.total_cost)}</dd>
               <dt>الربح</dt>
-              <dd><strong className="text-success">{syp(sale.profit)}</strong></dd>
+              <dd><strong className="text-success">{usd(sale.profit)}</strong></dd>
             </dl>
           </section>
           {sale.status === 'completed' && (
@@ -103,6 +105,7 @@ function SaleDrawer({ id, onClose, onChanged }) {
 }
 
 export default function Sales() {
+  const { usd } = useUsd();
   const [query, setQuery] = useQuery();
   const page = Number(query.page || 1);
   const { data, error, loading, reload } = useAsync(
@@ -138,9 +141,9 @@ export default function Sales() {
       </div>
       {data && (
         <div className="stats-grid three">
-          <StatCard label="الإيراد" value={syp(data.totals.revenue)} icon="receipt" tone="dark" sub={`${data.meta.total} بيعة`} />
-          <StatCard label="التكلفة" value={syp(data.totals.cost)} icon="box" />
-          <StatCard label="الربح" value={syp(data.totals.profit)} icon="chart" tone="gold" />
+          <StatCard label="الإيراد" value={usd(data.totals.revenue)} icon="receipt" tone="dark" sub={`${data.meta.total} بيعة`} />
+          <StatCard label="التكلفة" value={usd(data.totals.cost)} icon="box" />
+          <StatCard label="الربح" value={usd(data.totals.profit)} icon="chart" tone="gold" />
         </div>
       )}
       {error ? (
@@ -173,8 +176,8 @@ export default function Sales() {
                     <td>{s.customer_name || '—'}</td>
                     <td>{CHANNELS[s.channel]}</td>
                     <td className="num">{s.items_count}</td>
-                    <td className="num">{syp(s.total_revenue)}</td>
-                    <td className="num text-success">{syp(s.profit)}</td>
+                    <td className="num">{usd(s.total_revenue)}</td>
+                    <td className="num text-success">{usd(s.profit)}</td>
                     <td>
                       <Badge tone={s.status === 'completed' ? 'success' : 'neutral'}>{s.status === 'completed' ? 'مكتملة' : 'ملغاة'}</Badge>
                     </td>
@@ -193,6 +196,7 @@ export default function Sales() {
 
 export function NewSale() {
   const { toast } = useToast();
+  const { usd } = useUsd();
   const [lines, setLines] = useState([]);
   const [form, setForm] = useState({ customer_name: '', phone: '', channel: 'instagram', notes: '', discount_amount: '', sold_at: '' });
   const [saving, setSaving] = useState(false);
@@ -267,18 +271,18 @@ export function NewSale() {
             <Field label="تاريخ البيع" hint="فاضي = الآن">
               <Input type="datetime-local" value={form.sold_at} onChange={set('sold_at')} />
             </Field>
-            <Field label="خصم على كامل البيعة (ل.س)">
-              <Input type="number" min="0" value={form.discount_amount} onChange={set('discount_amount')} />
+            <Field label="خصم على كامل البيعة">
+              <MoneyInput value={form.discount_amount} onChange={(v) => setForm({ ...form, discount_amount: v })} />
             </Field>
             <dl className="detail-dl totals">
               <dt>المجموع</dt>
-              <dd>{syp(subtotal)}</dd>
+              <dd>{usd(subtotal)}</dd>
               <dt>الإيراد</dt>
-              <dd><strong>{syp(revenue)}</strong></dd>
+              <dd><strong>{usd(revenue)}</strong></dd>
               <dt>التكلفة</dt>
-              <dd>{syp(cost)}</dd>
+              <dd>{usd(cost)}</dd>
               <dt>الربح المتوقع</dt>
-              <dd><strong className={revenue - cost >= 0 ? 'text-success' : 'text-danger'}>{syp(revenue - cost)}</strong></dd>
+              <dd><strong className={revenue - cost >= 0 ? 'text-success' : 'text-danger'}>{usd(revenue - cost)}</strong></dd>
             </dl>
             <Button type="submit" block size="lg" icon="check" loading={saving} disabled={!lines.length}>
               تسجيل البيعة

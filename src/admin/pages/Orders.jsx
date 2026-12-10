@@ -5,13 +5,15 @@ import { date, relative, CHANNELS } from '../../lib/format.js';
 import { Icon } from '../../components/Icons.jsx';
 import { Badge, Button, Drawer, Empty, ErrorState, Field, Input, Modal, Pagination, Select, Skeleton, Tabs, Textarea, useAsync, useToast, cx } from '../../components/ui.jsx';
 import { PageHeader } from '../AdminLayout.jsx';
-import { DateRange, LineItems, syp, ToolbarSearch } from '../shared.jsx';
+import { DateRange, LineItems, ToolbarSearch } from '../shared.jsx';
+import { MoneyInput, useUsd } from '../../components/MoneyInput.jsx';
 
 export const ORDER_TONE = { new: 'warn', contacted: 'info', converted: 'success', cancelled: 'neutral' };
 export const ORDER_LABEL = { new: 'جديد', contacted: 'تم التواصل', converted: 'تم البيع', cancelled: 'ملغي' };
 
 function ConvertModal({ order, onClose, onDone }) {
   const { toast } = useToast();
+  const { usd } = useUsd();
   const [lines, setLines] = useState([]);
   const [channel, setChannel] = useState('app');
   const [discount, setDiscount] = useState('');
@@ -52,7 +54,7 @@ function ConvertModal({ order, onClose, onDone }) {
       footer={
         <>
           <span className="modal-total">
-            المجموع: <strong>{syp(total)}</strong>
+            المجموع: <strong>{usd(total)}</strong>
           </span>
           <Button variant="ghost" onClick={onClose}>إلغاء</Button>
           <Button icon="check" onClick={submit} loading={saving} disabled={!lines.length}>
@@ -71,8 +73,8 @@ function ConvertModal({ order, onClose, onDone }) {
             ))}
           </Select>
         </Field>
-        <Field label="خصم على كامل البيعة (ل.س)">
-          <Input type="number" min="0" value={discount} onChange={(e) => setDiscount(e.target.value)} />
+        <Field label="خصم على كامل البيعة">
+          <MoneyInput value={discount} onChange={setDiscount} />
         </Field>
       </div>
     </Modal>
@@ -80,6 +82,7 @@ function ConvertModal({ order, onClose, onDone }) {
 }
 
 function OrderDrawer({ id, onClose, onChanged }) {
+  const { usd } = useUsd();
   const { toast, confirm } = useToast();
   const { data, error, reload, setData } = useAsync(() => (id ? api.get(`/admin/order-requests/${id}`) : Promise.resolve(null)), [id]);
   const [notes, setNotes] = useState('');
@@ -152,11 +155,11 @@ function OrderDrawer({ id, onClose, onChanged }) {
                   <div>
                     <strong>{it.product_name}</strong>
                     <span className="muted">
-                      {it.size} × {it.quantity} · {syp(it.unit_price)}
+                      {it.size} × {it.quantity} · {usd(it.unit_price)}
                     </span>
                   </div>
                   <div className="detail-item-end">
-                    <span>{syp(it.line_total)}</span>
+                    <span>{usd(it.line_total)}</span>
                     {order.status !== 'converted' && it.current_stock !== null && (
                       <small className={it.current_stock < it.quantity ? 'text-danger' : 'muted'}>المخزون: {it.current_stock}</small>
                     )}
@@ -166,7 +169,7 @@ function OrderDrawer({ id, onClose, onChanged }) {
             </ul>
             <div className="detail-total">
               <span>المجموع</span>
-              <strong>{syp(order.subtotal)}</strong>
+              <strong>{usd(order.subtotal)}</strong>
             </div>
           </section>
 
@@ -230,6 +233,7 @@ function OrderDrawer({ id, onClose, onChanged }) {
 }
 
 export default function Orders() {
+  const { usd } = useUsd();
   const [query, setQuery] = useQuery();
   const page = Number(query.page || 1);
   const status = query.status || '';
@@ -286,7 +290,7 @@ export default function Orders() {
                     </td>
                     <td className="cell-ellipsis">{[o.governorate, o.address].filter(Boolean).join(' — ') || '—'}</td>
                     <td className="num">{o.items_count}</td>
-                    <td className="num">{syp(o.subtotal)}</td>
+                    <td className="num">{usd(o.subtotal)}</td>
                     <td>
                       <Badge tone={ORDER_TONE[o.status]} dot>{ORDER_LABEL[o.status]}</Badge>
                     </td>

@@ -50,6 +50,7 @@ function describe(a) {
   if (d.size) parts.push(`مقاس ${d.size} ← ${d.result}`);
   if (d.kind) parts.push(d.kind === 'ai' ? 'صورة AI' : 'صورة حقيقية');
   if (d.usd_rate) parts.push(`سعر الصرف ${d.usd_rate}`);
+  if (Array.isArray(d.categories) && d.categories.length) parts.push(d.categories.join('، '));
   if (d.status) parts.push(`الحالة: ${d.status}`);
   return parts.join(' · ');
 }

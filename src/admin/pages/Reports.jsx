@@ -4,9 +4,11 @@ import { CHANNELS, num, isoDay } from '../../lib/format.js';
 import { BarList, Donut, LineChart } from '../../components/charts.jsx';
 import { ErrorState, Skeleton, Tabs, useAsync } from '../../components/ui.jsx';
 import { PageHeader, StatCard } from '../AdminLayout.jsx';
-import { DateRange, syp, Thumb } from '../shared.jsx';
+import { DateRange, Thumb } from '../shared.jsx';
+import { useUsd } from '../../components/MoneyInput.jsx';
 
 function Summary() {
+  const { usd, short, chart } = useUsd();
   const [query, setQuery] = useQuery();
   const range = { from: query.from || isoDay().slice(0, 8) + '01', to: query.to || isoDay() };
   const { data, error, loading, reload } = useAsync(() => api.get('/admin/reports/summary', range), [range.from, range.to]);
@@ -27,25 +29,20 @@ function Summary() {
       ) : (
         <div className={loading ? 'is-loading' : ''}>
           <div className="stats-grid">
-            <StatCard label="المبيعات" value={syp(data.sales.revenue)} icon="receipt" tone="dark" change={data.previous_period.change_percent.revenue} sub={`${data.sales.count} بيعة · ${data.sales.items_sold} قطعة`} />
-            <StatCard label="تكلفة البضاعة المباعة" value={syp(data.sales.cost_of_goods)} icon="box" sub={data.sales.discounts ? `خصومات ${syp(data.sales.discounts)}` : 'حسب سعر التكلفة وقت البيع'} />
-            <StatCard label="الربح" value={syp(data.sales.profit)} icon="chart" tone="gold" change={data.previous_period.change_percent.profit} sub={`هامش ${data.sales.margin_percent}% · متوسط البيعة ${syp(data.sales.average_sale)}`} />
-            <StatCard label="المشتريات" value={syp(data.purchases.total)} icon="download" change={data.previous_period.change_percent.purchases} sub={`${data.purchases.count} عملية · ${data.purchases.items} قطعة`} />
+            <StatCard label="المبيعات" value={usd(data.sales.revenue)} icon="receipt" tone="dark" change={data.previous_period.change_percent.revenue} sub={`${data.sales.count} بيعة · ${data.sales.items_sold} قطعة`} />
+            <StatCard label="تكلفة البضاعة المباعة" value={usd(data.sales.cost_of_goods)} icon="box" sub={data.sales.discounts ? `خصومات ${usd(data.sales.discounts)}` : 'حسب سعر التكلفة وقت البيع'} />
+            <StatCard label="الربح" value={usd(data.sales.profit)} icon="chart" tone="gold" change={data.previous_period.change_percent.profit} sub={`هامش ${data.sales.margin_percent}% · متوسط البيعة ${usd(data.sales.average_sale)}`} />
+            <StatCard label="المشتريات" value={usd(data.purchases.total)} icon="download" change={data.previous_period.change_percent.purchases} sub={`${data.purchases.count} عملية · ${data.purchases.items} قطعة`} />
           </div>
 
           <div className="cash-strip card">
             <div>
               <span className="muted">صافي الكاش بالفترة (المبيعات − المشتريات)</span>
-              <strong className={data.net_cash >= 0 ? 'text-success' : 'text-danger'}>{syp(data.net_cash)}</strong>
+              <strong className={data.net_cash >= 0 ? 'text-success' : 'text-danger'}>{usd(data.net_cash)}</strong>
             </div>
             <div className="muted small">
-              مقارنة مع الفترة السابقة ({data.previous_period.from} ← {data.previous_period.to}): مبيعات {syp(data.previous_period.revenue)} · ربح {syp(data.previous_period.profit)}
+              مقارنة مع الفترة السابقة ({data.previous_period.from} ← {data.previous_period.to}): مبيعات {usd(data.previous_period.revenue)} · ربح {usd(data.previous_period.profit)}
             </div>
-            {data.usd && (
-              <div className="muted small" dir="ltr">
-                ≈ ${num(data.usd.revenue)} revenue · ${num(data.usd.profit)} profit
-              </div>
-            )}
           </div>
 
           <section className="card">
@@ -53,6 +50,7 @@ function Summary() {
               <h3>{data.period.group_by === 'month' ? 'حسب الشهر' : 'حسب اليوم'}</h3>
             </div>
             <LineChart
+              {...chart}
               data={data.series}
               formatLabel={(p) => (data.period.group_by === 'month' ? p : p.slice(5))}
               series={[
@@ -88,8 +86,8 @@ function Summary() {
                           </div>
                         </td>
                         <td className="num">{p.quantity}</td>
-                        <td className="num">{syp(p.revenue)}</td>
-                        <td className="num text-success">{syp(p.profit)}</td>
+                        <td className="num">{usd(p.revenue)}</td>
+                        <td className="num text-success">{usd(p.profit)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -102,13 +100,62 @@ function Summary() {
               <div className="card-head">
                 <h3>حسب القناة</h3>
               </div>
-              <Donut items={data.by_channel.map((c) => ({ label: CHANNELS[c.channel] || c.channel, value: c.revenue }))} format={syp} centerLabel="مبيعات" />
+              <Donut items={data.by_channel.map((c) => ({ label: CHANNELS[c.channel] || c.channel, value: c.revenue }))} format={usd} formatTotal={short} centerLabel="مبيعات" />
             </section>
             <section className="card">
               <div className="card-head">
-                <h3>حسب الفئة</h3>
+                <h3>المبيعات حسب الفئة</h3>
               </div>
-              <BarList items={data.by_category.map((c) => ({ label: c.name, value: c.revenue, sub: `${c.quantity} قطعة · ربح ${syp(c.profit)}` }))} format={syp} />
+              <BarList items={data.by_category.map((c) => ({ label: c.name, value: c.revenue, sub: `${c.quantity} قطعة · ربح ${usd(c.profit)}` }))} format={usd} />
+            </section>
+          </div>
+          <div className="report-grid two">
+            <section className="card">
+              <div className="card-head">
+                <h3>المشتريات حسب الفئة</h3>
+                <Link to="/admin/purchases/new" className="text-link">
+                  تسجيل شراء
+                </Link>
+              </div>
+              {data.purchases_by_category?.length ? (
+                <table className="table compact-table">
+                  <thead>
+                    <tr>
+                      <th>الفئة</th>
+                      <th>القطع</th>
+                      <th>متوسط التكلفة</th>
+                      <th>المجموع</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.purchases_by_category.map((c) => (
+                      <tr key={c.name}>
+                        <td>{c.name}</td>
+                        <td className="num">{c.units}</td>
+                        <td className="num">{usd(c.average_unit_cost)}</td>
+                        <td className="num">{usd(c.total)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p className="muted empty-line">ما في مشتريات بهالفترة</p>
+              )}
+            </section>
+            <section className="card">
+              <div className="card-head">
+                <h3>الشراء مقابل البيع (قطع)</h3>
+              </div>
+              <BarList
+                items={(() => {
+                  const names = new Set([...(data.purchases_by_category || []).map((c) => c.name), ...data.by_category.map((c) => c.name)]);
+                  return [...names].map((name) => {
+                    const bought = data.purchases_by_category?.find((c) => c.name === name)?.units || 0;
+                    const sold = data.by_category.find((c) => c.name === name)?.quantity || 0;
+                    return { label: name, value: bought, sub: `انشرى ${bought} · انباع ${sold}` };
+                  });
+                })()}
+              />
             </section>
           </div>
         </div>
@@ -118,6 +165,7 @@ function Summary() {
 }
 
 function Inventory() {
+  const { usd } = useUsd();
   const { data, error, reload } = useAsync(() => api.get('/admin/reports/inventory'), []);
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (!data) return <Skeleton style={{ height: 300 }} />;
@@ -125,16 +173,16 @@ function Inventory() {
     <>
       <div className="stats-grid">
         <StatCard label="قطع بالمخزون" value={num(data.total_units)} icon="box" tone="dark" sub={`${data.products} منتج`} />
-        <StatCard label="قيمة المخزون بالتكلفة" value={syp(data.stock_value_at_cost)} icon="download" />
-        <StatCard label="قيمته بسعر البيع" value={syp(data.stock_value_at_price)} icon="receipt" />
-        <StatCard label="ربح متوقع" value={syp(data.potential_profit)} icon="chart" tone="gold" sub={`${data.out_of_stock_products} منتج خلص بالكامل`} />
+        <StatCard label="قيمة المخزون بالتكلفة" value={usd(data.stock_value_at_cost)} icon="download" />
+        <StatCard label="قيمته بسعر البيع" value={usd(data.stock_value_at_price)} icon="receipt" />
+        <StatCard label="ربح متوقع" value={usd(data.potential_profit)} icon="chart" tone="gold" sub={`${data.out_of_stock_products} منتج خلص بالكامل`} />
       </div>
       <div className="report-grid two">
         <section className="card">
           <div className="card-head">
             <h3>قربت تخلص (≤ {data.low_stock_threshold})</h3>
-            <Link to="/admin/purchases/new" className="text-link">
-              تسجيل شراء
+            <Link to="/admin/products?stock=low_stock" className="text-link">
+              تعديل المخزون
             </Link>
           </div>
           {data.low_stock.length ? (
@@ -168,7 +216,7 @@ function Inventory() {
           <div className="card-head">
             <h3>المخزون حسب الفئة</h3>
           </div>
-          <BarList items={data.by_category.map((c) => ({ label: c.name, value: c.units, sub: `قيمة ${syp(c.value_cost)}` }))} />
+          <BarList items={data.by_category.map((c) => ({ label: c.name, value: c.units, sub: `قيمة ${usd(c.value_cost)}` }))} />
         </section>
       </div>
     </>

@@ -1,18 +1,19 @@
 import { api } from '../../lib/api.js';
 import { Link } from '../../lib/router.jsx';
-import { compact, date, relative, CHANNELS } from '../../lib/format.js';
+import { date, relative, CHANNELS } from '../../lib/format.js';
 import { useAuth } from '../../lib/store.jsx';
 import { LineChart } from '../../components/charts.jsx';
 import { Badge, ErrorState, Skeleton, useAsync } from '../../components/ui.jsx';
 import { Icon } from '../../components/Icons.jsx';
 import { PageHeader, StatCard } from '../AdminLayout.jsx';
-import { syp } from '../shared.jsx';
+import { useUsd } from '../../components/MoneyInput.jsx';
 
 const ORDER_TONE = { new: 'warn', contacted: 'info', converted: 'success', cancelled: 'neutral' };
 const ORDER_LABEL = { new: 'جديد', contacted: 'تم التواصل', converted: 'تم البيع', cancelled: 'ملغي' };
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const { usd, short, chart } = useUsd();
   const dash = useAsync(() => api.get('/admin/reports/dashboard'), []);
   const series = useAsync(() => api.get('/admin/reports/summary'), []);
 
@@ -48,9 +49,9 @@ export default function Dashboard() {
         </div>
       ) : (
         <div className="stats-grid">
-          <StatCard label="مبيعات اليوم" value={syp(d.today.sales.revenue)} icon="receipt" tone="dark" sub={`${d.today.sales.count} بيعة · ${d.today.sales.items_sold} قطعة`} />
-          <StatCard label="ربح اليوم" value={syp(d.today.sales.profit)} icon="chart" sub={`هامش ${d.today.sales.margin_percent}%`} />
-          <StatCard label="مبيعات الشهر" value={syp(d.this_month.sales.revenue)} icon="calendar" sub={`ربح ${syp(d.this_month.sales.profit)}`} />
+          <StatCard label="مبيعات اليوم" value={usd(d.today.sales.revenue)} icon="receipt" tone="dark" sub={`${d.today.sales.count} بيعة · ${d.today.sales.items_sold} قطعة`} />
+          <StatCard label="ربح اليوم" value={usd(d.today.sales.profit)} icon="chart" sub={`هامش ${d.today.sales.margin_percent}%`} />
+          <StatCard label="مبيعات الشهر" value={usd(d.this_month.sales.revenue)} icon="calendar" sub={`ربح ${usd(d.this_month.sales.profit)}`} />
           <StatCard label="طلبات جديدة" value={d.counts.new_orders} icon="inbox" tone={d.counts.new_orders ? 'accent' : 'default'} sub="بانتظار التواصل">
             {d.counts.new_orders > 0 && (
               <Link to="/admin/orders?status=new" className="stat-link">
@@ -68,7 +69,7 @@ export default function Dashboard() {
               <h3>المبيعات والربح هالشهر</h3>
               {series.data && (
                 <p className="muted">
-                  {syp(series.data.sales.revenue)} مبيعات · {syp(series.data.sales.profit)} ربح
+                  {usd(series.data.sales.revenue)} مبيعات · {usd(series.data.sales.profit)} ربح
                 </p>
               )}
             </div>
@@ -78,6 +79,7 @@ export default function Dashboard() {
           </div>
           {series.data ? (
             <LineChart
+              {...chart}
               data={series.data.series}
               series={[
                 { key: 'revenue', label: 'المبيعات', color: '#384c40', area: true },
@@ -118,7 +120,7 @@ export default function Dashboard() {
               <li>
                 <Icon name="download" size={18} />
                 <span>مشتريات الشهر</span>
-                <strong>{compact(d.this_month.purchases.total)}</strong>
+                <strong>{short(d.this_month.purchases.total)}</strong>
               </li>
             </ul>
           )}
@@ -143,7 +145,7 @@ export default function Dashboard() {
                       <span className="muted">{relative(o.created_at)}</span>
                     </div>
                     <div className="feed-end">
-                      <span>{syp(o.subtotal)}</span>
+                      <span>{usd(o.subtotal)}</span>
                       <Badge tone={ORDER_TONE[o.status]}>{ORDER_LABEL[o.status]}</Badge>
                     </div>
                   </Link>
@@ -176,8 +178,8 @@ export default function Dashboard() {
                       </span>
                     </div>
                     <div className="feed-end">
-                      <span>{syp(s.total_revenue)}</span>
-                      <small className="text-success">+{compact(s.profit)}</small>
+                      <span>{usd(s.total_revenue)}</span>
+                      <small className="text-success">{short(s.profit, { plus: true })}</small>
                     </div>
                   </Link>
                 </li>
@@ -212,9 +214,9 @@ export default function Dashboard() {
           ) : (
             <p className="muted empty-line">المخزون تمام 👌</p>
           )}
-          <Link to="/admin/purchases/new" className="btn btn-ghost btn-sm full-width-btn">
-            <Icon name="plus" size={16} />
-            <span>تسجيل شراء بضاعة</span>
+          <Link to="/admin/products?stock=low_stock" className="btn btn-ghost btn-sm full-width-btn">
+            <Icon name="box" size={16} />
+            <span>تعديل المخزون</span>
           </Link>
         </section>
       </div>

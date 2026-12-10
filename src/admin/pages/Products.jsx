@@ -5,7 +5,8 @@ import { SIZES } from '../../lib/format.js';
 import { Icon } from '../../components/Icons.jsx';
 import { Badge, Button, Empty, ErrorState, IconButton, Modal, Pagination, Select, Skeleton, Tabs, useAsync, useToast, cx } from '../../components/ui.jsx';
 import { PageHeader } from '../AdminLayout.jsx';
-import { syp, Thumb, ToolbarSearch } from '../shared.jsx';
+import { Thumb, ToolbarSearch } from '../shared.jsx';
+import { useUsd } from '../../components/MoneyInput.jsx';
 
 function StockEditor({ product, onClose, onSaved }) {
   const { toast } = useToast();
@@ -56,6 +57,7 @@ function StockEditor({ product, onClose, onSaved }) {
 }
 
 export default function Products() {
+  const { usd } = useUsd();
   const [query, setQuery] = useQuery();
   const { toast, confirm } = useToast();
   const [stockFor, setStockFor] = useState(null);
@@ -184,19 +186,27 @@ export default function Products() {
                         </span>
                       </Link>
                     </td>
-                    <td>{p.category?.name_ar}</td>
-                    <td className="num">
-                      <strong>{syp(p.price)}</strong>
-                      {p.old_price && (
+                    <td>
+                      {p.category?.name_ar}
+                      {p.batch && (
                         <small className="cell-sub">
-                          <s>{syp(p.old_price)}</s> <Badge tone="sale">-{p.discount_percent}%</Badge>
+                          شروة #{p.batch.purchase_number}
+                          {p.batch_quantity !== null ? ` · ${p.batch_quantity} قطعة` : ''}
                         </small>
                       )}
                     </td>
                     <td className="num">
-                      {syp(p.cost_price)}
+                      <strong>{usd(p.price)}</strong>
+                      {p.old_price && (
+                        <small className="cell-sub">
+                          <s>{usd(p.old_price)}</s> <Badge tone="sale">-{p.discount_percent}%</Badge>
+                        </small>
+                      )}
+                    </td>
+                    <td className="num">
+                      {usd(p.cost_price)}
                       <small className="cell-sub text-success">
-                        +{syp(p.profit_per_unit)} ({p.margin_percent}%)
+                        {usd(p.profit_per_unit, { plus: true })} ({p.margin_percent}%)
                       </small>
                     </td>
                     <td>

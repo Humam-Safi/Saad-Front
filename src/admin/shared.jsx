@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, imageUrl } from '../lib/api.js';
-import { isoDay, money, SIZES } from '../lib/format.js';
+import { isoDay, SIZES } from '../lib/format.js';
 import { Icon } from '../components/Icons.jsx';
 import { LogoMark } from '../components/Logo.jsx';
 import { Button, Input, IconButton, Select, Spinner, cx, useDebounced, useToast } from '../components/ui.jsx';
-
-export const syp = (v) => money(v, 'SYP', 'ar');
+import { MoneyInput, useUsd } from '../components/MoneyInput.jsx';
 
 /* ---------- Date range with presets ---------- */
 export const RANGE_PRESETS = [
@@ -115,6 +114,7 @@ export function ImageDrop({ label, hint, image, onUpload, onRemove, maxMb = 4 })
 
 /* ---------- Product search picker (sales & purchases) ---------- */
 export function ProductPicker({ onPick, placeholder = 'ابحث عن منتج بالاسم…' }) {
+  const { usd } = useUsd();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
@@ -159,7 +159,7 @@ export function ProductPicker({ onPick, placeholder = 'ابحث عن منتج ب
                 <span className="picker-name">
                   <strong>{p.name_ar}</strong>
                   <small>
-                    {syp(p.price)} · مخزون {p.total_stock}
+                    {usd(p.price)} · مخزون {p.total_stock}
                   </small>
                 </span>
               </button>
@@ -182,6 +182,7 @@ export function Thumb({ product, size = 40 }) {
 
 /* ---------- Line items editor (sales / purchases) ---------- */
 export function LineItems({ lines, setLines, priceKey = 'unit_price', priceLabel = 'سعر القطعة' }) {
+  const { usd } = useUsd();
   const update = (i, patch) => setLines(lines.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
   const remove = (i) => setLines(lines.filter((_, idx) => idx !== i));
   const add = (p) => {
@@ -239,9 +240,9 @@ export function LineItems({ lines, setLines, priceKey = 'unit_price', priceLabel
                       {priceKey === 'unit_price' && stock !== undefined && l.quantity > stock && <small className="cell-warn">المتوفر {stock}</small>}
                     </td>
                     <td>
-                      <Input type="number" min="0" className="input-sm" value={l[priceKey]} onChange={(e) => update(i, { [priceKey]: e.target.value })} />
+                      <MoneyInput size="sm" value={l[priceKey]} onChange={(v) => update(i, { [priceKey]: v })} />
                     </td>
-                    <td className="num">{syp((Number(l[priceKey]) || 0) * l.quantity)}</td>
+                    <td className="num">{usd((Number(l[priceKey]) || 0) * l.quantity)}</td>
                     <td>
                       <IconButton icon="trash" size={16} label="حذف" onClick={() => remove(i)} />
                     </td>

@@ -27,24 +27,26 @@ function niceMax(v) {
 /**
  * Line/area chart for a time series.
  * series: [{ key, label, color, area?, dashed? }], data: [{ period, [key]: number }]
+ * scale: data unit → displayed unit, so the axis gets round numbers in the displayed unit.
+ * format / formatTick receive values in the data unit.
  */
-export function LineChart({ data, series, height = H, formatLabel = (p) => p.slice(5) }) {
+export function LineChart({ data, series, height = H, formatLabel = (p) => p.slice(5), scale = 1, format = num, formatTick = compact }) {
   const ref = useRef(null);
   const boxRef = useRef(null);
   const W = useWidth(boxRef);
   const [hover, setHover] = useState(null);
   const { max, min, pts } = useMemo(() => {
     const values = data.flatMap((d) => series.map((s) => Number(d[s.key]) || 0));
-    const mx = niceMax(Math.max(0, ...values));
+    const mx = niceMax(Math.max(0, ...values) * scale) / scale;
     const mn = Math.min(0, ...values);
-    const mnNice = mn < 0 ? -niceMax(-mn) : 0;
+    const mnNice = mn < 0 ? -niceMax(-mn * scale) / scale : 0;
     const innerW = W - PAD.left - PAD.right;
     const innerH = height - PAD.top - PAD.bottom;
     const x = (i) => PAD.left + (data.length <= 1 ? innerW / 2 : (i / (data.length - 1)) * innerW);
     const y = (v) => PAD.top + innerH - ((v - mnNice) / (mx - mnNice)) * innerH;
     const p = series.map((s) => data.map((d, i) => [x(i), y(Number(d[s.key]) || 0)]));
     return { max: mx, min: mnNice, pts: p, x, y, innerH };
-  }, [data, series, height, W]);
+  }, [data, series, height, W, scale]);
 
   if (!data.length) return <div className="chart-empty">لا توجد بيانات</div>;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => min + (max - min) * f);
@@ -75,7 +77,7 @@ export function LineChart({ data, series, height = H, formatLabel = (p) => p.sli
           <g key={t}>
             <line x1={PAD.left} x2={W - PAD.right} y1={yOf(t)} y2={yOf(t)} className="chart-grid" />
             <text x={PAD.left - 8} y={yOf(t) + 4} className="chart-axis" textAnchor="end">
-              {compact(t)}
+              {formatTick(t)}
             </text>
           </g>
         ))}
@@ -111,7 +113,7 @@ export function LineChart({ data, series, height = H, formatLabel = (p) => p.sli
           {series.map((s) => (
             <span key={s.key}>
               <i style={{ background: s.color }} />
-              {s.label}: {num(data[hover][s.key])}
+              {s.label}: {format(data[hover][s.key])}
             </span>
           ))}
         </div>
@@ -153,7 +155,7 @@ export function BarList({ items, format = num, color = 'var(--green-700)' }) {
 const PALETTE = ['#384c40', '#b08d57', '#c8553d', '#6f8f7a', '#d9c7a0', '#25332b'];
 
 /** Donut chart: items [{ label, value }] */
-export function Donut({ items, size = 168, format = num, centerLabel }) {
+export function Donut({ items, size = 168, format = num, formatTotal = compact, centerLabel }) {
   const total = items.reduce((s, i) => s + (Number(i.value) || 0), 0);
   const r = 62;
   const c = 2 * Math.PI * r;
@@ -183,7 +185,7 @@ export function Donut({ items, size = 168, format = num, centerLabel }) {
           return el;
         })}
         <text x="80" y="76" textAnchor="middle" className="donut-total">
-          {compact(total)}
+          {formatTotal(total)}
         </text>
         <text x="80" y="96" textAnchor="middle" className="donut-caption">
           {centerLabel}

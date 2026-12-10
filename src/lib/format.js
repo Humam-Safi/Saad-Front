@@ -5,7 +5,7 @@ export const num = (n) => nf.format(Number(n) || 0);
 /** Money in SYP or USD. */
 export function money(amount, currency = 'SYP', lang = 'ar') {
   if (amount === null || amount === undefined) return '—';
-  if (currency === 'USD') return `$${nf.format(amount)}`;
+  if (currency === 'USD') return `${amount < 0 ? '-' : ''}$${nf.format(Math.abs(amount))}`;
   return lang === 'en' ? `${num(amount)} SYP` : `${num(amount)} ل.س`;
 }
 

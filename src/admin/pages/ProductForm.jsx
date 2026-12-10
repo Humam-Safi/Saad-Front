@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api.js';
 import { navigate, Link } from '../../lib/router.jsx';
-import { SIZES } from '../../lib/format.js';
+import { SIZES, date } from '../../lib/format.js';
 import { Icon } from '../../components/Icons.jsx';
 import { Button, ErrorState, Field, Input, Select, Skeleton, Switch, Textarea, useAsync, useToast, cx } from '../../components/ui.jsx';
 import { PageHeader } from '../AdminLayout.jsx';
-import { ImageDrop, syp } from '../shared.jsx';
+import { ImageDrop } from '../shared.jsx';
+import { MoneyInput, useRate, useUsd } from '../../components/MoneyInput.jsx';
 
 const EMPTY = {
   category_id: '',
@@ -18,6 +19,8 @@ const EMPTY = {
   old_price: '',
   status: 'active',
   is_featured: false,
+  purchase_item_id: '',
+  batch_quantity: '',
 };
 
 export default function ProductForm({ id }) {
@@ -48,14 +51,55 @@ export default function ProductForm({ id }) {
       old_price: p.old_price ?? '',
       status: p.status,
       is_featured: p.is_featured,
+      purchase_item_id: p.purchase_item_id || '',
+      batch_quantity: p.batch_quantity ?? '',
     });
     setSizes(SIZES.map((s) => ({ size: s, on: p.sizes.some((x) => x.size === s), stock: p.sizes.find((x) => x.size === s)?.stock ?? 0 })));
   }, [existing.data]);
 
   useEffect(() => {
-    if (isNew && !form.category_id && cats.data?.data?.length) setForm((f) => ({ ...f, category_id: cats.data.data[0].id }));
+    if (!isNew || form.category_id || !cats.data?.data?.length) return;
+    // /admin/products/new?category=…&batch=… (from a purchase) preselects the category and batch
+    const qs = new URLSearchParams(window.location.search);
+    const fromQuery = cats.data.data.find((c) => c.id === qs.get('category'));
+    setForm((f) => ({ ...f, category_id: fromQuery?.id || cats.data.data[0].id, purchase_item_id: fromQuery ? qs.get('batch') || '' : '' }));
   }, [cats.data, isNew, form.category_id]);
 
+  // Purchase batches (شروات) of the chosen category, with what's left in each
+  const batches = useAsync(
+    () => (form.category_id ? api.get('/admin/purchases/batches', { category_id: form.category_id, exclude_product_id: id }) : Promise.resolve({ data: [] })),
+    [form.category_id],
+  );
+  const batchList = useMemo(() => {
+    const list = batches.data?.data ?? [];
+    const own = product?.batch;
+    // Keep showing the product's own batch even if its purchase was voided later
+    if (own && !list.some((b) => b.purchase_item_id === own.purchase_item_id) && product.category_id === form.category_id) {
+      return [{ ...own, allocated: 0, remaining: own.quantity, voided: own.status !== 'completed' }, ...list];
+    }
+    return list;
+  }, [batches.data, product, form.category_id]);
+  const batch = batchList.find((b) => b.purchase_item_id === form.purchase_item_id) || null;
+
+  const applyBatch = (b) =>
+    setForm((f) => ({
+      ...f,
+      purchase_item_id: b ? b.purchase_item_id : '',
+      cost_price: b ? b.unit_cost : f.cost_price,
+      batch_quantity: b ? (b.remaining > 0 ? b.remaining : '') : '',
+    }));
+  // Batch preselected from the URL: fill cost and quantity once the batch list arrives
+  useEffect(() => {
+    if (isNew && batch && form.cost_price === '' && form.batch_quantity === '') applyBatch(batch);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [batch?.purchase_item_id]);
+  const changeCategory = (e) => {
+    const v = e.target.value;
+    setForm((f) => (f.category_id === v ? f : { ...f, category_id: v, purchase_item_id: '', batch_quantity: '' }));
+  };
+
+  const { rate } = useRate();
+  const { usd } = useUsd();
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? e.target.value : e }));
   const price = Number(form.price) || 0;
   const cost = Number(form.cost_price) || 0;
@@ -64,6 +108,19 @@ export default function ProductForm({ id }) {
   const profit = price - cost;
   const margin = price > 0 ? Math.round((profit / price) * 1000) / 10 : 0;
   const totalStock = useMemo(() => sizes.filter((s) => s.on).reduce((n, s) => n + (Number(s.stock) || 0), 0), [sizes]);
+
+  // Spread the batch quantity over the active sizes (middle sizes get the extra pieces first).
+  const distribute = () => {
+    const total = Number(form.batch_quantity) || 0;
+    const active = sizes.filter((s) => s.on).map((s) => s.size);
+    if (!active.length) return toast('فعّل المقاسات أول، بعدين وزّع', 'error');
+    const base = Math.floor(total / active.length);
+    const extra = total - base * active.length;
+    const mid = (active.length - 1) / 2;
+    const order = [...active].sort((a, b) => Math.abs(active.indexOf(a) - mid) - Math.abs(active.indexOf(b) - mid));
+    const bonus = new Set(order.slice(0, extra));
+    setSizes(sizes.map((s) => (s.on ? { ...s, stock: base + (bonus.has(s.size) ? 1 : 0) } : s)));
+  };
 
   const save = async (e) => {
     e?.preventDefault();
@@ -85,6 +142,8 @@ export default function ProductForm({ id }) {
       price,
       old_price: form.old_price === '' ? null : old,
       sizes: sizes.filter((s) => s.on).map((s) => ({ size: s.size, stock: Number(s.stock) || 0 })),
+      purchase_item_id: form.purchase_item_id || null,
+      batch_quantity: form.purchase_item_id && form.batch_quantity !== '' ? Number(form.batch_quantity) : null,
     };
     setSaving(true);
     try {
@@ -95,6 +154,7 @@ export default function ProductForm({ id }) {
       setPending({ real: null, ai: null });
       setProduct(res.product);
       toast(isNew ? 'انضاف المنتج' : 'انحفظت التعديلات');
+      batches.reload();
       if (isNew) navigate(`/admin/products/${res.product.id}`, { replace: true });
     } catch (err) {
       if (err.details && typeof err.details === 'object') setErrors(err.details);
@@ -192,6 +252,19 @@ export default function ProductForm({ id }) {
               <h3>المقاسات والمخزون</h3>
               <span className="muted small">المجموع: {totalStock} قطعة</span>
             </div>
+            {batch && form.batch_quantity !== '' && (
+              <div className={cx('distribution', totalStock === Number(form.batch_quantity) ? 'is-ok' : totalStock > Number(form.batch_quantity) ? 'is-over' : 'is-under')}>
+                <Icon name={totalStock === Number(form.batch_quantity) ? 'check' : 'alert'} size={16} />
+                <span>
+                  موزّع <strong>{totalStock}</strong> من <strong>{form.batch_quantity}</strong> قطعة من الشروة
+                  {totalStock < Number(form.batch_quantity) && ` · باقي ${Number(form.batch_quantity) - totalStock}`}
+                  {totalStock > Number(form.batch_quantity) && ` · زيادة ${totalStock - Number(form.batch_quantity)}`}
+                </span>
+                <Button type="button" size="sm" variant="secondary" onClick={distribute}>
+                  وزّع بالتساوي
+                </Button>
+              </div>
+            )}
             <div className="sizes-editor">
               {sizes.map((s, i) => (
                 <div key={s.size} className={cx('size-card', s.on && 'is-on')}>
@@ -226,9 +299,9 @@ export default function ProductForm({ id }) {
           </section>
 
           <section className="card">
-            <h3>الفئة</h3>
-            <Field error={errors.category_id}>
-              <Select value={form.category_id} onChange={set('category_id')}>
+            <h3>الفئة والشروة</h3>
+            <Field label="الفئة" error={errors.category_id}>
+              <Select value={form.category_id} onChange={changeCategory}>
                 {!cats.data?.data?.length && <option value="">ما في فئات</option>}
                 {cats.data?.data?.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -242,18 +315,64 @@ export default function ProductForm({ id }) {
                 أضف فئة أولاً
               </Link>
             )}
+            {form.category_id && (
+              <>
+                <Field label="الشروة (اختياري)" error={errors.purchase_item_id} hint="من أي شروة جبت هالمنتج؟ بيعبّي سعر الشراء والكمية لحاله">
+                  <Select value={form.purchase_item_id} onChange={(e) => applyBatch(batchList.find((b) => b.purchase_item_id === e.target.value) || null)}>
+                    <option value="">بدون شروة</option>
+                    {batchList.map((b) => (
+                      <option key={b.purchase_item_id} value={b.purchase_item_id} disabled={b.remaining <= 0 && b.purchase_item_id !== form.purchase_item_id}>
+                        {`#${b.purchase_number} · ${date(b.purchased_at)}${b.supplier ? ` · ${b.supplier}` : ''} · متبقي ${b.remaining}/${b.quantity}${b.voided ? ' (ملغاة)' : ''}`}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                {batches.data && !batchList.length && (
+                  <p className="muted small">
+                    ما في شروات لهالفئة. <Link to="/admin/purchases/new" className="text-link">سجّل شراء</Link>
+                  </p>
+                )}
+                {batch && (
+                  <>
+                    <dl className="batch-info">
+                      <dt>تكلفة القطعة</dt>
+                      <dd>{usd(batch.unit_cost)}</dd>
+                      <dt>كمية الشروة</dt>
+                      <dd>{batch.quantity} قطعة</dd>
+                      <dt>لمنتجات تانية</dt>
+                      <dd>{batch.allocated} قطعة</dd>
+                      <dt>المتبقي</dt>
+                      <dd className={batch.remaining > 0 ? 'text-success' : 'text-danger'}>
+                        <strong>{batch.remaining} قطعة</strong>
+                      </dd>
+                    </dl>
+                    <Field label="كم قطعة من هالمنتج من الشروة" error={errors.batch_quantity} hint="وزّعها على المقاسات بقسم المخزون">
+                      <Input
+                        type="number"
+                        min="0"
+                        max={batch.remaining}
+                        value={form.batch_quantity}
+                        onChange={(e) => setForm((f) => ({ ...f, batch_quantity: e.target.value }))}
+                      />
+                    </Field>
+                    {Number(form.batch_quantity) > batch.remaining && <p className="field-error">أكثر من المتبقي بالشروة ({batch.remaining})</p>}
+                  </>
+                )}
+              </>
+            )}
           </section>
 
           <section className="card">
             <h3>التسعير</h3>
-            <Field label="سعر التكلفة (ل.س)" error={errors.cost_price} hint="ما بيظهر للزبون أبداً" required>
-              <Input type="number" min="0" value={form.cost_price} onChange={set('cost_price')} />
+            {!rate && <p className="muted small">لتدخل الأسعار بالدولار، حط سعر الصرف من الإعدادات.</p>}
+            <Field label="سعر التكلفة" error={errors.cost_price} hint="ما بيظهر للزبون أبداً" required>
+              <MoneyInput value={form.cost_price} onChange={set('cost_price')} />
             </Field>
-            <Field label="سعر المبيع (ل.س)" error={errors.price} required>
-              <Input type="number" min="0" value={form.price} onChange={set('price')} />
+            <Field label="سعر المبيع" error={errors.price} required>
+              <MoneyInput value={form.price} onChange={set('price')} />
             </Field>
             <Field label="السعر القديم (اختياري)" error={errors.old_price} hint="حطه إذا في خصم، والنسبة بتنحسب لحالها">
-              <Input type="number" min="0" value={form.old_price} onChange={set('old_price')} />
+              <MoneyInput value={form.old_price} onChange={set('old_price')} />
             </Field>
             <div className="price-summary">
               <div>
@@ -262,7 +381,7 @@ export default function ProductForm({ id }) {
               </div>
               <div>
                 <span>ربح القطعة</span>
-                <strong className={profit >= 0 ? 'text-success' : 'text-danger'}>{price ? syp(profit) : '—'}</strong>
+                <strong className={profit >= 0 ? 'text-success' : 'text-danger'}>{price ? usd(profit) : '—'}</strong>
               </div>
               <div>
                 <span>الهامش</span>

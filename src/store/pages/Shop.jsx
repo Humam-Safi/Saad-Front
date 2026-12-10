@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api.js';
+import { useSettings } from '../../lib/store.jsx';
 import { useI18n } from '../../lib/i18n.jsx';
 import { useQuery } from '../../lib/router.jsx';
 import { SIZES } from '../../lib/format.js';
@@ -10,12 +11,19 @@ const SORTS = ['newest', 'price_asc', 'price_desc', 'discount', 'best_selling', 
 
 function Filters({ query, setQuery, cats, facets, t }) {
   const selectedSizes = query.sizes ? query.sizes.split(',') : [];
-  const [min, setMin] = useState(query.min_price || '');
-  const [max, setMax] = useState(query.max_price || '');
+  const { currency, settings } = useSettings();
+  const rate = currency === 'USD' ? Number(settings?.usd_rate) || 0 : 0;
+  // Prices in the URL/API are SYP; the boxes show the shopper's currency.
+  const show = (v) => (v === undefined || v === null || v === '' ? '' : rate ? String(Math.round((Number(v) / rate) * 100) / 100) : String(v));
+  const back = (v) => (v === '' ? undefined : rate ? Math.round(Number(v) * rate) : Number(v));
+  const [min, setMin] = useState(show(query.min_price));
+  const [max, setMax] = useState(show(query.max_price));
   useEffect(() => {
-    setMin(query.min_price || '');
-    setMax(query.max_price || '');
-  }, [query.min_price, query.max_price]);
+    setMin(show(query.min_price));
+    setMax(show(query.max_price));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query.min_price, query.max_price, rate]);
+  const unit = rate ? '$' : 'ل.س';
 
   const toggleSize = (s) => {
     const next = selectedSizes.includes(s) ? selectedSizes.filter((x) => x !== s) : [...selectedSizes, s];
@@ -56,12 +64,12 @@ function Filters({ query, setQuery, cats, facets, t }) {
           className="price-range"
           onSubmit={(e) => {
             e.preventDefault();
-            setQuery({ min_price: min, max_price: max, page: undefined });
+            setQuery({ min_price: back(min), max_price: back(max), page: undefined });
           }}
         >
-          <input className="input" inputMode="numeric" placeholder={`${t('from')} ${facets?.price?.min ?? ''}`} value={min} onChange={(e) => setMin(e.target.value.replace(/[^0-9]/g, ''))} />
+          <input className="input" inputMode="decimal" placeholder={`${t('from')} ${show(facets?.price?.min)} ${unit}`} value={min} onChange={(e) => setMin(e.target.value.replace(/[^0-9.]/g, ''))} />
           <span>—</span>
-          <input className="input" inputMode="numeric" placeholder={`${t('to')} ${facets?.price?.max ?? ''}`} value={max} onChange={(e) => setMax(e.target.value.replace(/[^0-9]/g, ''))} />
+          <input className="input" inputMode="decimal" placeholder={`${t('to')} ${show(facets?.price?.max)} ${unit}`} value={max} onChange={(e) => setMax(e.target.value.replace(/[^0-9.]/g, ''))} />
           <Button size="sm" variant="secondary" type="submit" icon="check" aria-label="apply" />
         </form>
       </div>
