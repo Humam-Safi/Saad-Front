@@ -7,6 +7,7 @@ import { Button, ErrorState, Field, Input, Select, Skeleton, Switch, Textarea, u
 import { PageHeader } from '../AdminLayout.jsx';
 import { ImageDrop } from '../shared.jsx';
 import { MoneyInput, useRate, useUsd } from '../../components/MoneyInput.jsx';
+import { BatchColors, ColorFields } from '../colors.jsx';
 
 const EMPTY = {
   category_id: '',
@@ -21,6 +22,8 @@ const EMPTY = {
   is_featured: false,
   purchase_item_id: '',
   batch_quantity: '',
+  color_name: '',
+  color_hex: '',
 };
 
 export default function ProductForm({ id }) {
@@ -53,6 +56,8 @@ export default function ProductForm({ id }) {
       is_featured: p.is_featured,
       purchase_item_id: p.purchase_item_id || '',
       batch_quantity: p.batch_quantity ?? '',
+      color_name: p.color_name || '',
+      color_hex: p.color_hex || '',
     });
     setSizes(SIZES.map((s) => ({ size: s, on: p.sizes.some((x) => x.size === s), stock: p.sizes.find((x) => x.size === s)?.stock ?? 0 })));
   }, [existing.data]);
@@ -144,6 +149,8 @@ export default function ProductForm({ id }) {
       sizes: sizes.filter((s) => s.on).map((s) => ({ size: s.size, stock: Number(s.stock) || 0 })),
       purchase_item_id: form.purchase_item_id || null,
       batch_quantity: form.purchase_item_id && form.batch_quantity !== '' ? Number(form.batch_quantity) : null,
+      color_name: form.color_name.trim() || null,
+      color_hex: form.color_hex || null,
     };
     setSaving(true);
     try {
@@ -360,6 +367,17 @@ export default function ProductForm({ id }) {
                 )}
               </>
             )}
+          </section>
+
+          <section className="card">
+            <h3>اللون</h3>
+            <ColorFields
+              key={product?.id || 'new'}
+              value={{ color_name: form.color_name, color_hex: form.color_hex }}
+              onChange={(c) => setForm((f) => ({ ...f, color_name: c.color_name ?? '', color_hex: c.color_hex ?? '' }))}
+              errors={errors}
+            />
+            {!isNew && <BatchColors product={product} />}
           </section>
 
           <section className="card">

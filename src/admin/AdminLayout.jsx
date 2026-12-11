@@ -14,6 +14,7 @@ const NAV = [
       { to: '/admin/orders', label: 'الطلبات الواردة', icon: 'inbox', badge: 'orders' },
       { to: '/admin/products', label: 'المنتجات', icon: 'box' },
       { to: '/admin/categories', label: 'الفئات', icon: 'tag' },
+      { to: '/admin/reviews', label: 'آراء العملاء', icon: 'star', badge: 'reviews' },
     ],
   },
   {
@@ -38,6 +39,7 @@ export function AdminLayout({ children }) {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [newOrders, setNewOrders] = useState(0);
+  const [pendingReviews, setPendingReviews] = useState(0);
 
   useEffect(() => {
     if (!user) navigate(`/login?next=${encodeURIComponent(pathname)}`, { replace: true });
@@ -45,7 +47,10 @@ export function AdminLayout({ children }) {
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
     if (!isAdmin) return;
-    const load = () => api.get('/admin/order-requests', { status: 'new', limit: 1 }).then((r) => setNewOrders(r.counts.new)).catch(() => {});
+    const load = () => {
+      api.get('/admin/order-requests', { status: 'new', limit: 1 }).then((r) => setNewOrders(r.counts.new)).catch(() => {});
+      api.get('/admin/reviews', { status: 'pending', limit: 1 }).then((r) => setPendingReviews(r.counts.pending)).catch(() => {});
+    };
     load();
     const id = setInterval(load, 60_000);
     return () => clearInterval(id);
@@ -80,6 +85,7 @@ export function AdminLayout({ children }) {
                   <Icon name={it.icon} size={19} />
                   <span>{it.label}</span>
                   {it.badge === 'orders' && newOrders > 0 && <span className="admin-nav-badge">{newOrders}</span>}
+                  {it.badge === 'reviews' && pendingReviews > 0 && <span className="admin-nav-badge">{pendingReviews}</span>}
                 </Link>
               ))}
             </div>

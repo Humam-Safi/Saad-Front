@@ -228,6 +228,10 @@ export function OrderSuccess({ number }) {
           <Link to="/shop" className="btn btn-secondary btn-md">
             <span>{t('continueShopping')}</span>
           </Link>
+          <Link to={`/reviews?order=${number}#write`} className="btn btn-ghost btn-md">
+            <Icon name="star" size={18} />
+            <span>{t('rateExperience')}</span>
+          </Link>
         </div>
       </div>
     </div>

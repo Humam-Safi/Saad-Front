@@ -7,6 +7,8 @@ import { Badge, Button, Empty, ErrorState, IconButton, Modal, Pagination, Select
 import { PageHeader } from '../AdminLayout.jsx';
 import { Thumb, ToolbarSearch } from '../shared.jsx';
 import { useUsd } from '../../components/MoneyInput.jsx';
+import { Swatch } from '../../components/ColorSwatch.jsx';
+import { NewColorModal } from '../colors.jsx';
 
 function StockEditor({ product, onClose, onSaved }) {
   const { toast } = useToast();
@@ -79,15 +81,8 @@ export default function Products() {
 
   const replace = (p) => list.setData((d) => ({ ...d, data: d.data.map((x) => (x.id === p.id ? p : x)) }));
 
-  const duplicate = async (p) => {
-    try {
-      const res = await api.post(`/admin/products/${p.id}/duplicate`, {});
-      toast('انعملت نسخة كمسودة، عدّل الاسم والصور');
-      navigate(`/admin/products/${res.product.id}`);
-    } catch (e) {
-      toast(e.message, 'error');
-    }
-  };
+  const [colorFor, setColorFor] = useState(null);
+  const duplicate = (p) => setColorFor(p);
   const remove = async (p) => {
     if (!(await confirm({ title: 'حذف المنتج', message: `أكيد بدك تحذف "${p.name_ar}"؟ المبيعات القديمة بتضل محفوظة.`, confirmLabel: 'حذف', danger: true }))) return;
     try {
@@ -182,6 +177,11 @@ export default function Products() {
                         <Thumb product={p} size={42} />
                         <span>
                           <strong>{p.name_ar}</strong>
+                          {(p.color_name || p.color_hex) && (
+                            <small className="cell-color">
+                              <Swatch hex={p.color_hex} label={p.color_name} size={12} /> {p.color_name}
+                            </small>
+                          )}
                           {p.name_en && <small className="muted" dir="ltr">{p.name_en}</small>}
                         </span>
                       </Link>
@@ -235,7 +235,7 @@ export default function Products() {
                     <td>
                       <div className="row-actions">
                         <IconButton icon="edit" size={17} label="تعديل" onClick={() => navigate(`/admin/products/${p.id}`)} />
-                        <IconButton icon="copy" size={17} label="نسخ (لون تاني)" onClick={() => duplicate(p)} />
+                        <IconButton icon="copy" size={17} label="لون تاني لنفس الموديل" onClick={() => duplicate(p)} />
                         <IconButton icon="trash" size={17} label="حذف" onClick={() => remove(p)} />
                       </div>
                     </td>
@@ -247,6 +247,7 @@ export default function Products() {
           <Pagination meta={list.data.meta} onChange={(p) => setQuery({ page: p })} />
         </div>
       )}
+      {colorFor && <NewColorModal product={colorFor} onClose={() => setColorFor(null)} />}
       {stockFor && <StockEditor product={stockFor} onClose={() => setStockFor(null)} onSaved={replace} />}
     </div>
   );

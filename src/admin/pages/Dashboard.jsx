@@ -113,6 +113,13 @@ export default function Dashboard() {
                 <strong>{d.counts.customers}</strong>
               </li>
               <li>
+                <Icon name="star" size={18} />
+                <span>
+                  <Link to="/admin/reviews">آراء بانتظار المراجعة</Link>
+                </span>
+                <strong className={d.counts.pending_reviews ? 'text-warn' : ''}>{d.counts.pending_reviews ?? 0}</strong>
+              </li>
+              <li>
                 <Icon name="alert" size={18} />
                 <span>مقاسات قربت تخلص</span>
                 <strong className={d.counts.low_stock_sizes ? 'text-warn' : ''}>{d.counts.low_stock_sizes}</strong>

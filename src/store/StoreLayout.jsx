@@ -63,6 +63,7 @@ function Header() {
           <Link to="/" exact activeClassName="is-active">{t('home')}</Link>
           <Link to="/shop" activeClassName="is-active">{t('shop')}</Link>
           <Link to="/shop?on_sale=true">{t('onSale')}</Link>
+          <Link to="/reviews" activeClassName="is-active">{t('reviews')}</Link>
           {isAdmin && <Link to="/admin">{t('admin')}</Link>}
         </nav>
         <div className="header-tools">
@@ -97,6 +98,7 @@ function Header() {
           <Link to="/">{t('home')}</Link>
           <Link to="/shop">{t('shop')}</Link>
           <Link to="/shop?on_sale=true">{t('onSale')}</Link>
+          <Link to="/reviews">{t('reviews')}</Link>
           <Link to={user ? (isAdmin ? '/admin' : '/account') : '/login'}>{user ? t('account') : t('login')}</Link>
           {usdEnabled && (
             <button className="mobile-menu-link" onClick={() => setCurrency(currency === 'SYP' ? 'USD' : 'SYP')}>
@@ -125,6 +127,7 @@ function Footer() {
           <Link to="/shop">{t('shop')}</Link>
           <Link to="/shop?sort=newest">{t('newArrivals')}</Link>
           <Link to="/shop?on_sale=true">{t('onSale')}</Link>
+          <Link to="/reviews">{t('reviews')}</Link>
         </div>
         <div>
           <h4>{t('contact')}</h4>

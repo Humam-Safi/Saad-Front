@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { api, imageUrl } from '../../lib/api.js';
 import { useI18n } from '../../lib/i18n.jsx';
-import { Link } from '../../lib/router.jsx';
+import { Link, navigate } from '../../lib/router.jsx';
 import { useCart, usePrice } from '../../lib/store.jsx';
 import { Icon } from '../../components/Icons.jsx';
 import { LogoMark } from '../../components/Logo.jsx';
 import { Button, ErrorState, Skeleton, useAsync, useToast, cx } from '../../components/ui.jsx';
 import { ProductCard } from '../ProductCard.jsx';
+import { Swatch } from '../../components/ColorSwatch.jsx';
 import NotFound from './NotFound.jsx';
 
 export default function Product({ slug }) {
@@ -20,12 +21,19 @@ export default function Product({ slug }) {
   const [qty, setQty] = useState(1);
   const [adding, setAdding] = useState(false);
   const [sizeError, setSizeError] = useState(false);
+  const [hoverColor, setHoverColor] = useState(null);
 
   useEffect(() => {
-    setSize(null);
+    // The chosen size is kept when switching color, if the new color has it in stock.
     setQty(1);
     setView('real');
+    setHoverColor(null);
   }, [slug]);
+  useEffect(() => {
+    const sizes = data?.data?.sizes;
+    if (sizes && size && !sizes.some((s) => s.size === size && s.in_stock)) setSize(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
   useEffect(() => {
     if (data?.data) document.title = `${data.data.name} | صاد SAAD`;
     return () => {
@@ -54,6 +62,10 @@ export default function Product({ slug }) {
   const hasBoth = images.real && images.ai;
   const shown = images[view] || images.real || images.ai;
   const selected = p.sizes.find((s) => s.size === size);
+  const colors = p.colors || [];
+  const current = colors.find((c) => c.is_current);
+  const colorLabel = (c) => c?.color_name || c?.name;
+  const switching = loading && data?.data?.slug !== slug;
 
   const onAdd = async () => {
     if (!size) {
@@ -86,7 +98,7 @@ export default function Product({ slug }) {
         )}
       </div>
 
-      <div className="container product-page">
+      <div className={cx('container product-page', switching && 'is-switching')}>
         <div className="product-gallery">
           <div className="product-gallery-main">
             {shown ? <img src={imageUrl(shown.large)} alt={p.name} /> : <div className="img-placeholder"><LogoMark height={60} /></div>}
@@ -123,6 +135,38 @@ export default function Product({ slug }) {
               </span>
             )}
           </div>
+
+          {colors.length > 1 && (
+            <div className="color-picker">
+              <div className="size-picker-head">
+                <span>
+                  {t('color')}: <strong>{colorLabel(hoverColor || current) || '—'}</strong>
+                </span>
+                <span className="muted">
+                  {colors.length} {t('colorsCount')}
+                </span>
+              </div>
+              <div className="color-options" role="radiogroup" aria-label={t('color')} onMouseLeave={() => setHoverColor(null)}>
+                {colors.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={c.is_current}
+                    aria-label={`${colorLabel(c)}${c.in_stock ? '' : ` (${t('soldOut')})`}`}
+                    title={`${colorLabel(c)}${c.in_stock ? '' : ` · ${t('soldOut')}`}`}
+                    className={cx('color-option', c.is_current && 'is-active', !c.in_stock && 'is-out')}
+                    onMouseEnter={() => setHoverColor(c)}
+                    onFocus={() => setHoverColor(c)}
+                    onBlur={() => setHoverColor(null)}
+                    onClick={() => !c.is_current && navigate(`/product/${c.slug}`, { replace: true })}
+                  >
+                    <Swatch hex={c.color_hex} image={c.image} label={colorLabel(c)} size={36} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className={cx('size-picker', sizeError && 'has-error')}>
             <div className="size-picker-head">

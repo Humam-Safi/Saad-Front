@@ -7,6 +7,7 @@ import { LogoMark } from '../../components/Logo.jsx';
 import { useAsync } from '../../components/ui.jsx';
 import { ProductCard, ProductGridSkeleton, ProductImage } from '../ProductCard.jsx';
 import { imageUrl } from '../../lib/api.js';
+import { ReviewsStrip } from './Reviews.jsx';
 
 function Section({ kicker, title, link, linkLabel, children }) {
   return (
@@ -163,6 +164,8 @@ export default function Home() {
           </div>
         </section>
       )}
+
+      <ReviewsStrip />
 
       <section className="brand-statement container">
         <LogoMark height={54} />

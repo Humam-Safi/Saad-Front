@@ -5,6 +5,7 @@ import { useI18n } from '../lib/i18n.jsx';
 import { usePrice } from '../lib/store.jsx';
 import { LogoMark } from '../components/Logo.jsx';
 import { cx } from '../components/ui.jsx';
+import { Swatch } from '../components/ColorSwatch.jsx';
 
 export function ProductImage({ images, alt, prefer = 'real', size = 'thumb', className }) {
   const src = images?.[prefer]?.[size] || images?.real?.[size] || images?.ai?.[size];
@@ -47,6 +48,17 @@ export function ProductCard({ product }) {
           <span className="price">{price(product.price, product.price_usd)}</span>
           {product.old_price && <span className="price-old">{price(product.old_price, product.old_price_usd)}</span>}
         </div>
+        {product.colors?.length > 1 && (
+          <div className="card-colors" title={product.colors.map((c) => c.color_name || c.name).join('، ')}>
+            {product.colors.slice(0, 5).map((c) => (
+              <Swatch key={c.id} hex={c.color_hex} image={c.image} label={c.color_name || c.name} size={14} className={cx(c.is_current && 'is-current')} />
+            ))}
+            {product.colors.length > 5 && <span>+{product.colors.length - 5}</span>}
+            <span className="card-colors-count">
+              {product.colors.length} {t('colorsCount')}
+            </span>
+          </div>
+        )}
       </div>
     </Link>
   );

@@ -10,6 +10,7 @@ import Product from './store/pages/Product.jsx';
 import Checkout, { CartPage, OrderSuccess } from './store/pages/Checkout.jsx';
 import AuthPage from './store/pages/Auth.jsx';
 import Account from './store/pages/Account.jsx';
+import Reviews from './store/pages/Reviews.jsx';
 import NotFound from './store/pages/NotFound.jsx';
 
 // The dashboard is loaded only when an admin opens it, so shoppers download less.
@@ -23,6 +24,7 @@ const storeRoutes = [
   { path: '/checkout', element: () => <Checkout /> },
   { path: '/order/:number', element: ({ number }) => <OrderSuccess number={number} /> },
   { path: '/account', element: () => <Account /> },
+  { path: '/reviews', element: () => <Reviews /> },
 ];
 
 function Shell() {
