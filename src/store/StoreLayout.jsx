@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, navigate, useLocation } from '../lib/router.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 import { useAuth, useCart, useSettings } from '../lib/store.jsx';
@@ -46,13 +47,22 @@ function Header() {
     setMenu(false);
     setSearchOpen(false);
   }, [pathname]);
+  // While the menu is open: no page scrolling behind it, and Escape closes it.
+  useEffect(() => {
+    if (!menu) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => e.key === 'Escape' && setMenu(false);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [menu]);
 
   const onHome = pathname === '/';
   return (
     <header className={cx('site-header', scrolled && 'is-scrolled', onHome && !scrolled && 'is-transparent')}>
-      <div className="announce">
-        <Icon name="truck" size={15} /> {t('freeDelivery')} — {t('freeDeliveryText')}
-      </div>
       <div className="container header-inner">
         <IconButton icon="menu" label="menu" className="only-mobile" onClick={() => setMenu(true)} />
         <Link to="/" className="brand" aria-label="SAAD">
@@ -89,24 +99,29 @@ function Header() {
         </div>
       )}
 
-      <div className={cx('mobile-menu', menu && 'is-open')} onClick={() => setMenu(false)}>
-        <div className="mobile-menu-panel" onClick={(e) => e.stopPropagation()}>
-          <div className="mobile-menu-head">
-            <LogoLockup height={30} />
-            <IconButton icon="close" label="close" onClick={() => setMenu(false)} />
+      {/* Rendered on <body>: the sticky header uses backdrop-filter, which would otherwise
+          trap this fixed overlay inside the header's box. */}
+      {createPortal(
+        <div className={cx('mobile-menu', menu && 'is-open')} onClick={() => setMenu(false)} aria-hidden={!menu}>
+          <div className="mobile-menu-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="mobile-menu-head">
+              <LogoLockup height={30} />
+              <IconButton icon="close" label="close" onClick={() => setMenu(false)} />
+            </div>
+            <Link to="/">{t('home')}</Link>
+            <Link to="/shop">{t('shop')}</Link>
+            <Link to="/shop?on_sale=true">{t('onSale')}</Link>
+            <Link to="/reviews">{t('reviews')}</Link>
+            <Link to={user ? (isAdmin ? '/admin' : '/account') : '/login'}>{user ? t('account') : t('login')}</Link>
+            {usdEnabled && (
+              <button className="mobile-menu-link" onClick={() => setCurrency(currency === 'SYP' ? 'USD' : 'SYP')}>
+                {t('currency')}: {currency === 'SYP' ? 'ل.س' : 'USD'}
+              </button>
+            )}
           </div>
-          <Link to="/">{t('home')}</Link>
-          <Link to="/shop">{t('shop')}</Link>
-          <Link to="/shop?on_sale=true">{t('onSale')}</Link>
-          <Link to="/reviews">{t('reviews')}</Link>
-          <Link to={user ? (isAdmin ? '/admin' : '/account') : '/login'}>{user ? t('account') : t('login')}</Link>
-          {usdEnabled && (
-            <button className="mobile-menu-link" onClick={() => setCurrency(currency === 'SYP' ? 'USD' : 'SYP')}>
-              {t('currency')}: {currency === 'SYP' ? 'ل.س' : 'USD'}
-            </button>
-          )}
-        </div>
-      </div>
+        </div>,
+        document.body,
+      )}
     </header>
   );
 }

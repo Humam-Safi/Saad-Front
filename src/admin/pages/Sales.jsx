@@ -7,12 +7,16 @@ import { Badge, Button, Drawer, Empty, ErrorState, Field, Input, Pagination, Sel
 import { PageHeader, StatCard } from '../AdminLayout.jsx';
 import { DateRange, LineItems, ToolbarSearch } from '../shared.jsx';
 import { MoneyInput, useUsd } from '../../components/MoneyInput.jsx';
+import { ReturnModal, SaleReturns } from '../returns.jsx';
 
 function SaleDrawer({ id, onClose, onChanged }) {
   const { usd } = useUsd();
   const { toast, confirm } = useToast();
   const { data, error, reload, setData } = useAsync(() => (id ? api.get(`/admin/sales/${id}`) : Promise.resolve(null)), [id]);
   const sale = data?.sale;
+  const [returning, setReturning] = useState(false);
+  const canReturn = sale?.status === 'completed' && sale.items.some((i) => i.returnable_quantity > 0);
+  const hasReturns = sale?.returns?.some((r) => r.status === 'completed');
   const voidSale = async () => {
     if (!(await confirm({ title: 'إلغاء البيعة', message: 'رح ترجع القطع للمخزون وتنشال البيعة من التقارير.', confirmLabel: 'إلغاء البيعة', danger: true }))) return;
     try {
@@ -34,6 +38,7 @@ function SaleDrawer({ id, onClose, onChanged }) {
         <div className="order-detail">
           <div className="order-detail-status">
             <Badge tone={sale.status === 'completed' ? 'success' : 'neutral'} dot>{sale.status === 'completed' ? 'مكتملة' : 'ملغاة'}</Badge>
+            {sale.return_status !== 'none' && <Badge tone="warn">{sale.return_status === 'full' ? 'مرتجعة بالكامل' : 'مرتجع جزئي'}</Badge>}
             <span className="muted">{date(sale.sold_at, true)}</span>
           </div>
           <section className="detail-block">
@@ -68,6 +73,7 @@ function SaleDrawer({ id, onClose, onChanged }) {
                     <span className="muted">
                       {it.size} × {it.quantity} · بيع {usd(it.unit_price)} · تكلفة {usd(it.unit_cost)}
                     </span>
+                    {it.returned_quantity > 0 && <span className="item-returned">رجع منها {it.returned_quantity}</span>}
                   </div>
                   <div className="detail-item-end">
                     <span>{usd(it.line_revenue)}</span>
@@ -91,12 +97,45 @@ function SaleDrawer({ id, onClose, onChanged }) {
               <dd>{usd(sale.total_cost)}</dd>
               <dt>الربح</dt>
               <dd><strong className="text-success">{usd(sale.profit)}</strong></dd>
+              {sale.refunded_amount > 0 && (
+                <>
+                  <dt>مرجّع للزبون</dt>
+                  <dd className="text-sale">{usd(-sale.refunded_amount)}</dd>
+                  <dt>صافي الإيراد</dt>
+                  <dd><strong>{usd(sale.net_revenue)}</strong></dd>
+                  <dt>صافي الربح</dt>
+                  <dd><strong className={sale.net_profit >= 0 ? 'text-success' : 'text-danger'}>{usd(sale.net_profit)}</strong></dd>
+                </>
+              )}
             </dl>
           </section>
+          <SaleReturns sale={sale} onChanged={() => { reload(); onChanged(); }} />
           {sale.status === 'completed' && (
-            <Button variant="ghost" icon="ban" onClick={voidSale}>
-              إلغاء البيعة
-            </Button>
+            <div className="detail-actions">
+              {canReturn && (
+                <Button icon="swap" onClick={() => setReturning(true)}>
+                  تسجيل مرتجع
+                </Button>
+              )}
+              {hasReturns ? (
+                <small className="muted">لإلغاء البيعة ألغِ مرتجعاتها أول</small>
+              ) : (
+                <Button variant="ghost" icon="ban" onClick={voidSale}>
+                  إلغاء البيعة
+                </Button>
+              )}
+            </div>
+          )}
+          {returning && (
+            <ReturnModal
+              sale={sale}
+              onClose={() => setReturning(false)}
+              onDone={(updated) => {
+                setReturning(false);
+                setData({ sale: updated });
+                onChanged();
+              }}
+            />
           )}
         </div>
       )}
@@ -141,9 +180,15 @@ export default function Sales() {
       </div>
       {data && (
         <div className="stats-grid three">
-          <StatCard label="الإيراد" value={usd(data.totals.revenue)} icon="receipt" tone="dark" sub={`${data.meta.total} بيعة`} />
+          <StatCard
+            label="الإيراد"
+            value={usd(data.totals.net_revenue)}
+            icon="receipt"
+            tone="dark"
+            sub={data.totals.refunds > 0 ? `${data.meta.total} بيعة · بعد ${usd(data.totals.refunds)} مرتجع` : `${data.meta.total} بيعة`}
+          />
           <StatCard label="التكلفة" value={usd(data.totals.cost)} icon="box" />
-          <StatCard label="الربح" value={usd(data.totals.profit)} icon="chart" tone="gold" />
+          <StatCard label="الربح" value={usd(data.totals.net_profit)} icon="chart" tone="gold" sub={data.totals.refunds > 0 ? 'بعد المرتجعات' : undefined} />
         </div>
       )}
       {error ? (
@@ -176,10 +221,16 @@ export default function Sales() {
                     <td>{s.customer_name || '—'}</td>
                     <td>{CHANNELS[s.channel]}</td>
                     <td className="num">{s.items_count}</td>
-                    <td className="num">{usd(s.total_revenue)}</td>
-                    <td className="num text-success">{usd(s.profit)}</td>
+                    <td className="num">
+                      {usd(s.net_revenue)}
+                      {s.refunded_amount > 0 && <small className="cell-sub text-sale">مرتجع {usd(-s.refunded_amount)}</small>}
+                    </td>
+                    <td className="num text-success">{usd(s.net_profit)}</td>
                     <td>
                       <Badge tone={s.status === 'completed' ? 'success' : 'neutral'}>{s.status === 'completed' ? 'مكتملة' : 'ملغاة'}</Badge>
+                      {s.return_status !== 'none' && s.status === 'completed' && (
+                        <Badge tone="warn">{s.return_status === 'full' ? 'مرتجعة' : 'مرتجع جزئي'}</Badge>
+                      )}
                     </td>
                   </tr>
                 ))}

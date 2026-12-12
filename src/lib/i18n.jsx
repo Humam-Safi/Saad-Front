@@ -24,7 +24,7 @@ const dict = {
     myOrders: 'طلباتي', profile: 'معلوماتي', changePassword: 'تغيير كلمة السر', currentPassword: 'كلمة السر الحالية', newPassword: 'كلمة السر الجديدة',
     saveChanges: 'حفظ التغييرات', saved: 'تم الحفظ', noOrders: 'ما عندك طلبات لسا', items: 'قطعة', status: 'الحالة',
     notFound: 'الصفحة مو موجودة', notFoundText: 'يمكن الرابط غلط أو الصفحة انحذفت', backHome: 'رجوع للرئيسية',
-    footerText: 'هوديز سادة بجودة عالية، مصنوعة لتعيش معك.', contact: 'تواصل معنا', followUs: 'تابعنا', rights: 'كل الحقوق محفوظة',
+    footerText: 'ملابس رجالية , جودة عالية و سعر منافس', contact: 'تواصل معنا', followUs: 'تابعنا', rights: 'كل الحقوق محفوظة',
     color: 'اللون', colorsCount: 'ألوان',
     reviews: 'آراء العملاء', reviewsTitle: 'شو قالوا عن صاد', reviewsSubtitle: 'تجارب حقيقية من زبائننا. جرّبت قطعة من صاد؟ احكيلنا رأيك.',
     reviewsCount: 'تقييم', featuredReview: 'مميّز', saadReply: 'رد صاد', verifiedOrder: 'طلب مؤكد', allReviews: 'كل الآراء', writeReview: 'اكتب رأيك',

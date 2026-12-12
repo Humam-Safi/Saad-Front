@@ -1,7 +1,6 @@
 import { api } from '../../lib/api.js';
 import { useI18n } from '../../lib/i18n.jsx';
 import { Link } from '../../lib/router.jsx';
-import { useSettings } from '../../lib/store.jsx';
 import { Icon } from '../../components/Icons.jsx';
 import { LogoMark } from '../../components/Logo.jsx';
 import { useAsync } from '../../components/ui.jsx';
@@ -30,7 +29,6 @@ function Section({ kicker, title, link, linkLabel, children }) {
 
 export default function Home() {
   const { t, lang } = useI18n();
-  const { settings } = useSettings();
   const latest = useAsync(() => api.get('/products', { limit: 8, sort: 'newest', lang }), [lang]);
   const sale = useAsync(() => api.get('/products', { limit: 4, on_sale: true, in_stock: true, sort: 'discount', lang }), [lang]);
   const featured = useAsync(() => api.get('/products', { limit: 1, featured: true, in_stock: true, lang }), [lang]);
@@ -79,30 +77,6 @@ export default function Home() {
                 <span className="hero-word">SAAD</span>
               </div>
             )}
-          </div>
-        </div>
-      </section>
-
-      <section className="perks container">
-        <div className="perk">
-          <Icon name="truck" size={26} />
-          <div>
-            <strong>{t('freeDelivery')}</strong>
-            <span>{settings?.delivery_note || t('freeDeliveryText')}</span>
-          </div>
-        </div>
-        <div className="perk">
-          <Icon name="cash" size={26} />
-          <div>
-            <strong>{t('cod')}</strong>
-            <span>{t('codText')}</span>
-          </div>
-        </div>
-        <div className="perk">
-          <Icon name="ruler" size={26} />
-          <div>
-            <strong>{t('sizesTitle')}</strong>
-            <span>{t('sizesText')}</span>
           </div>
         </div>
       </section>

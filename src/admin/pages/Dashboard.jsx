@@ -49,9 +49,15 @@ export default function Dashboard() {
         </div>
       ) : (
         <div className="stats-grid">
-          <StatCard label="مبيعات اليوم" value={usd(d.today.sales.revenue)} icon="receipt" tone="dark" sub={`${d.today.sales.count} بيعة · ${d.today.sales.items_sold} قطعة`} />
-          <StatCard label="ربح اليوم" value={usd(d.today.sales.profit)} icon="chart" sub={`هامش ${d.today.sales.margin_percent}%`} />
-          <StatCard label="مبيعات الشهر" value={usd(d.this_month.sales.revenue)} icon="calendar" sub={`ربح ${usd(d.this_month.sales.profit)}`} />
+          <StatCard
+            label="مبيعات اليوم"
+            value={usd(d.today.net.revenue)}
+            icon="receipt"
+            tone="dark"
+            sub={`${d.today.sales.count} بيعة · ${d.today.sales.items_sold} قطعة${d.today.returns.refunds ? ` · مرتجع ${usd(d.today.returns.refunds)}` : ''}`}
+          />
+          <StatCard label="ربح اليوم" value={usd(d.today.net.profit)} icon="chart" sub={`هامش ${d.today.net.margin_percent}%`} />
+          <StatCard label="مبيعات الشهر" value={usd(d.this_month.net.revenue)} icon="calendar" sub={`ربح ${usd(d.this_month.net.profit)}`} />
           <StatCard label="طلبات جديدة" value={d.counts.new_orders} icon="inbox" tone={d.counts.new_orders ? 'accent' : 'default'} sub="بانتظار التواصل">
             {d.counts.new_orders > 0 && (
               <Link to="/admin/orders?status=new" className="stat-link">
@@ -69,7 +75,8 @@ export default function Dashboard() {
               <h3>المبيعات والربح هالشهر</h3>
               {series.data && (
                 <p className="muted">
-                  {usd(series.data.sales.revenue)} مبيعات · {usd(series.data.sales.profit)} ربح
+                  {usd(series.data.net.revenue)} مبيعات · {usd(series.data.net.profit)} ربح
+                  {series.data.returns.refunds > 0 && ` · بعد ${usd(series.data.returns.refunds)} مرتجعات`}
                 </p>
               )}
             </div>
@@ -82,8 +89,8 @@ export default function Dashboard() {
               {...chart}
               data={series.data.series}
               series={[
-                { key: 'revenue', label: 'المبيعات', color: '#384c40', area: true },
-                { key: 'profit', label: 'الربح', color: '#b08d57' },
+                { key: 'net_revenue', label: 'المبيعات', color: '#384c40', area: true },
+                { key: 'net_profit', label: 'الربح', color: '#b08d57' },
               ]}
             />
           ) : (
@@ -118,6 +125,13 @@ export default function Dashboard() {
                   <Link to="/admin/reviews">آراء بانتظار المراجعة</Link>
                 </span>
                 <strong className={d.counts.pending_reviews ? 'text-warn' : ''}>{d.counts.pending_reviews ?? 0}</strong>
+              </li>
+              <li>
+                <Icon name="swap" size={18} />
+                <span>
+                  <Link to="/admin/returns?tab=damaged">قطع معطوبة على جنب</Link>
+                </span>
+                <strong className={d.counts.damaged_pending ? 'text-warn' : ''}>{d.counts.damaged_pending ?? 0}</strong>
               </li>
               <li>
                 <Icon name="alert" size={18} />

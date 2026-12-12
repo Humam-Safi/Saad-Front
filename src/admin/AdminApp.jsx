@@ -14,6 +14,7 @@ import Users from './pages/Users.jsx';
 import Activity from './pages/Activity.jsx';
 import Settings from './pages/Settings.jsx';
 import Reviews from './pages/Reviews.jsx';
+import Returns from './pages/Returns.jsx';
 import '../styles/admin.css';
 
 const routes = [
@@ -23,6 +24,7 @@ const routes = [
   { path: '/admin/products/:id', element: ({ id }) => <ProductForm key={id} id={id} /> },
   { path: '/admin/categories', element: () => <Categories /> },
   { path: '/admin/reviews', element: () => <Reviews /> },
+  { path: '/admin/returns', element: () => <Returns /> },
   { path: '/admin/orders', element: () => <Orders /> },
   { path: '/admin/sales', element: () => <Sales /> },
   { path: '/admin/sales/new', element: () => <NewSale /> },

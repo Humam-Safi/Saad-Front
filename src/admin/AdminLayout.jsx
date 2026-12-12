@@ -21,6 +21,7 @@ const NAV = [
     group: 'الحسابات',
     items: [
       { to: '/admin/sales', label: 'المبيعات', icon: 'receipt' },
+      { to: '/admin/returns', label: 'المرتجعات والمعطوب', icon: 'swap', badge: 'damaged' },
       { to: '/admin/purchases', label: 'المشتريات', icon: 'download' },
     ],
   },
@@ -40,6 +41,7 @@ export function AdminLayout({ children }) {
   const [open, setOpen] = useState(false);
   const [newOrders, setNewOrders] = useState(0);
   const [pendingReviews, setPendingReviews] = useState(0);
+  const [pendingDamaged, setPendingDamaged] = useState(0);
 
   useEffect(() => {
     if (!user) navigate(`/login?next=${encodeURIComponent(pathname)}`, { replace: true });
@@ -50,6 +52,7 @@ export function AdminLayout({ children }) {
     const load = () => {
       api.get('/admin/order-requests', { status: 'new', limit: 1 }).then((r) => setNewOrders(r.counts.new)).catch(() => {});
       api.get('/admin/reviews', { status: 'pending', limit: 1 }).then((r) => setPendingReviews(r.counts.pending)).catch(() => {});
+      api.get('/admin/damaged', { status: 'pending', limit: 1 }).then((r) => setPendingDamaged(r.summary.pending.units)).catch(() => {});
     };
     load();
     const id = setInterval(load, 60_000);
@@ -86,6 +89,7 @@ export function AdminLayout({ children }) {
                   <span>{it.label}</span>
                   {it.badge === 'orders' && newOrders > 0 && <span className="admin-nav-badge">{newOrders}</span>}
                   {it.badge === 'reviews' && pendingReviews > 0 && <span className="admin-nav-badge">{pendingReviews}</span>}
+                  {it.badge === 'damaged' && pendingDamaged > 0 && <span className="admin-nav-badge is-warn" title="قطع معطوبة على جنب">{pendingDamaged}</span>}
                 </Link>
               ))}
             </div>
